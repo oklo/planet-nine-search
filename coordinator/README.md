@@ -131,3 +131,7 @@ Run `python3 profile_memory.py /path/to/queue.sqlite /path/to/fields` after publ
 The estimate uses the 140 × 140 stamp, cadence count, in-stamp stellar templates, detector and Gaia columns, and overlapping sector fits. The initial model includes 50% headroom. It is a scheduling estimate for the full search, including refits, and can overestimate fields that finish at quality screening. Worker logs report sampled peak RSS for comparison.
 
 RAM-aware claims send `memory_bytes`. Operators can set the same cap for an older managed worker in `settings` under `worker-ram:<authenticated worker id>`, in bytes. Unconfigured older clients retain their existing claim behavior. A confirmed memory exit defers that field for the reporting worker at the same or a smaller allocation. Other workers can still claim it if it fits their budget.
+
+Operators can run `php admin.php drain-worker WORKER_ID on` to finish a worker's current field and pause new claims. Set it to `off` to resume.
+
+A staged pixel-screen worker can request a lease with `pixel_screen: true` after the operator enables `php admin.php pixel-screen WORKER_ID on`. The coordinator matches its RAM budget to the screening phase. After all sectors pass, the worker calls `screen-finished` and the field returns to the ordinary queue for the full motion search. A screen handoff contributes zero sensitivity. A quality rejection follows the usual search, submission and review path.

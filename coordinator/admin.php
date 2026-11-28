@@ -117,15 +117,15 @@ if ($action === "init") {
         }
         if ($action === "review-plan") {
             echo review_plan($db, $argv[2] ?? ""), "\n";
-        } elseif ($action === "trust-local") {
+        } elseif (in_array($action, ["trust-local", "drain-worker", "pixel-screen"], true)) {
             $id = $argv[2] ?? "";
             $enabled = $argv[3] ?? "";
             if (!in_array($enabled, ["on", "off"], true) || !query($db, "SELECT id FROM workers WHERE id=? AND status='approved'", [$id])->fetchColumn()) {
                 throw new RuntimeException("Approved worker and on|off required");
             }
-            setting($db, "trusted_local:" . $id, $enabled === "on" ? "1" : "0");
-            event($db, "trust-local", $id, null, $enabled);
-            echo "Updated local trust\n";
+            setting($db, ["trust-local" => "trusted_local:", "drain-worker" => "worker-drain:", "pixel-screen" => "pixel-screen:"][$action] . $id, $enabled === "on" ? "1" : "0");
+            event($db, $action, $id, null, $enabled);
+            echo "Updated worker setting\n";
         } elseif ($action === "add") {
             $path = $argv[2] ?? "";
             if (!is_file($path) || filesize($path) > 1000000) {
@@ -158,6 +158,7 @@ if ($action === "init") {
             }
             if ($action !== "approve") {
                 setting($db, "trusted_local:" . $id, "0");
+                setting($db, "pixel-screen:" . $id, "0");
                 query($db, "DELETE FROM settings WHERE key LIKE ?", ["audits:" . $id . ":%"]);
                 foreach (
                     query(

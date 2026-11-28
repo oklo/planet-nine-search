@@ -956,6 +956,24 @@ def test_ranged_fields_require_worker_support(coordinator):
     assert capable.json()["task"] == task
 
 
+def test_worker_drain_preserves_current_field(coordinator):
+    first = seed(coordinator, number=1, priority=2)
+    second = seed(coordinator, number=2)
+    participant = worker(coordinator)
+    peer = worker(coordinator)
+    assert claim(coordinator, participant).json()["task"] == first
+    ident = coordinator[1]("SELECT id FROM workers ORDER BY rowid LIMIT 1")[0][0]
+    assert coordinator[2]("drain-worker", ident, "on").returncode == 0
+    assert claim(coordinator, participant).json()["task"] == first
+    body = {"task_id": first["task_id"], "lease_token": participant[1]}
+    assert call(coordinator, "heartbeat", body, participant[0]).status_code == 200
+    assert call(coordinator, "release", body, participant[0]).status_code == 200
+    assert claim(coordinator, participant).json()["task"] is None
+    assert claim(coordinator, peer).json()["task"] == first
+    assert coordinator[2]("drain-worker", ident, "off").returncode == 0
+    assert claim(coordinator, participant).json()["task"] == second
+
+
 def test_ram_admission_and_recovery_across_lease_changes(coordinator):
     large = seed(coordinator, 1, priority=3)
     small = seed(coordinator, 2, priority=2)
@@ -996,3 +1014,38 @@ def test_ram_admission_and_recovery_across_lease_changes(coordinator):
     assert sql("SELECT SUM(strikes) FROM workers") == [(0,)]
     assert sql("SELECT SUM(failures) FROM tasks") == [(0,)]
     assert claim_ram(first, 12) == large
+
+
+def test_pixel_screen_releases_only_its_own_stage_without_search_credit(coordinator):
+    task = seed(coordinator)
+    ident = task["task_id"]
+    sql = coordinator[1]
+    sql("INSERT INTO settings VALUES(?,?)", ["ram-v1:" + ident, 9])
+    sql("INSERT INTO settings VALUES(?,?)", ["screen-ram-v2:" + ident, 3])
+    participant = worker(coordinator)
+    body = dict(
+        protocol=task["protocol"],
+        available_bytes=1000,
+        memory_bytes=4,
+        lease_token=participant[1],
+        pixel_screen=True,
+    )
+    assert call(coordinator, "claim", body, participant[0]).status_code == 403
+    worker_id = sql("SELECT id FROM workers")[0][0]
+    assert coordinator[2]("pixel-screen", worker_id, "on").returncode == 0
+    assert call(coordinator, "claim", body, participant[0]).json()["task"] == task
+    release = dict(task_id=ident, lease_token=participant[1])
+    for _ in range(2):
+        assert call(coordinator, "screen-finished", release, participant[0]).json() == {
+            "released": True
+        }
+    assert call(coordinator, "claim", body, participant[0]).json()["task"] is None
+    assert sql("SELECT COUNT(*) FROM results") == [(0,)]
+    other = worker(coordinator)
+    assert claim(coordinator, other).json()["task"] == task
+    assert (
+        call(
+            coordinator, "screen-finished", dict(task_id=ident, lease_token=other[1]), other[0]
+        ).status_code
+        == 409
+    )

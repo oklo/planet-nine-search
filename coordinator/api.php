@@ -120,8 +120,15 @@ function dispatch(PDO $db, string $action, array $body): array
                 abort_request(409, "Worker already has an active claim");
             }
             if (!$job) {
+                if (query($db, "SELECT value FROM settings WHERE key=?", ["worker-drain:" . $worker["id"]])->fetchColumn() === "1") {
+                    return ["task" => null, "retry_after" => 300, "reason" => "Operator scheduled this worker for other work"];
+                }
                 if ((int) query($db, "SELECT COUNT(*) FROM tasks WHERE state='pending'")->fetchColumn() === 0) {
                     return ["task" => null, "retry_after" => 300, "reason" => "Waiting for coordinator replenishment"];
+                }
+                $screen = ($body["pixel_screen"] ?? false) === true;
+                if ($screen && (!$memory || query($db, "SELECT value FROM settings WHERE key=?", ["pixel-screen:" . $worker["id"]])->fetchColumn() !== "1")) {
+                    abort_request(403, "Worker is not configured for pixel screening");
                 }
                 $job = query(
                     $db,
@@ -130,12 +137,14 @@ function dispatch(PDO $db, string $action, array $body): array
                          (SELECT 1 FROM events e WHERE e.worker_id=? AND e.task_id=tasks.id AND e.action='field_data_failure'
                           AND e.id>COALESCE((SELECT MAX(id) FROM events WHERE task_id=tasks.id AND action='operator_retry'),0))
                          AND (CAST(? AS INTEGER)=0 OR EXISTS
-                         (SELECT 1 FROM settings WHERE key='ram-v1:'||tasks.id AND CAST(value AS INTEGER)<=CAST(? AS INTEGER)))
+                         (SELECT 1 FROM settings WHERE key=?||tasks.id AND CAST(value AS INTEGER)<=CAST(? AS INTEGER)))
+                         AND (CAST(? AS INTEGER)=0 OR NOT EXISTS (
+                             SELECT 1 FROM events e WHERE e.task_id=tasks.id AND e.worker_id=? AND e.action='screen_finished'))
                          AND NOT EXISTS (SELECT 1 FROM events e WHERE e.worker_id=? AND e.task_id=tasks.id
                          AND e.action='memory_limit' AND CAST(e.detail AS INTEGER)>=CAST(? AS INTEGER))
                          ORDER BY priority DESC,id LIMIT 1",
                     [$budget, ($body["field_distance_range"] ?? false) === true ? 1 : 0, $worker["id"],
-                     $memory, $memory, $worker["id"], $memory],
+                     $memory, $screen ? "screen-ram-v2:" : "ram-v1:", $memory, $screen ? 1 : 0, $worker["id"], $worker["id"], $memory],
                 )->fetch(PDO::FETCH_ASSOC);
                 if (!$job) {
                     $fits = query($db, "SELECT 1 FROM tasks WHERE state='pending' AND required_bytes<=? LIMIT 1", [$budget])->fetchColumn();
@@ -154,6 +163,9 @@ function dispatch(PDO $db, string $action, array $body): array
                     ],
                 );
                 event($db, "claim", $worker["id"], $job["id"]);
+                if ($screen) {
+                    event($db, "screen_claim", $worker["id"], $job["id"], $hash);
+                }
                 $seconds = LEASE_SECONDS;
             } else {
                 $seconds = renew($db, $job);
@@ -181,6 +193,23 @@ function dispatch(PDO $db, string $action, array $body): array
                 [$worker["id"], $body["task_id"] ?? "", $memoryRelease])->fetchColumn()) {
                 return ["released" => true, "memory_deferred" => true];
             }
+        }
+        if ($action === "screen-finished") {
+            $hash = secret_hash($body["lease_token"] ?? "");
+            $id = $body["task_id"] ?? "";
+            if (query($db, "SELECT 1 FROM events WHERE action='screen_finished' AND worker_id=? AND task_id=? AND detail=?",
+                [$worker["id"], $id, $hash])->fetchColumn()) {
+                return ["released" => true];
+            }
+            $job = active_lease($db, $worker, $body);
+            if ($job["state"] !== "leased" || $job["expires"] <= $now || !query($db,
+                "SELECT 1 FROM events WHERE action='screen_claim' AND worker_id=? AND task_id=? AND detail=?",
+                [$worker["id"], $id, $hash])->fetchColumn()) {
+                abort_request(409, "Active pixel-screen lease required");
+            }
+            event($db, "screen_finished", $worker["id"], $id, $hash);
+            requeue($db, $id, "Pixel screen complete; full search pending");
+            return ["released" => true];
         }
         $job = active_lease($db, $worker, $body);
         $encoded = json_encode(
