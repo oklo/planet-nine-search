@@ -1021,7 +1021,7 @@ def test_pixel_screen_releases_only_its_own_stage_without_search_credit(coordina
     ident = task["task_id"]
     sql = coordinator[1]
     sql("INSERT INTO settings VALUES(?,?)", ["ram-v1:" + ident, 9])
-    sql("INSERT INTO settings VALUES(?,?)", ["screen-ram-v1:" + ident, 3])
+    sql("INSERT INTO settings VALUES(?,?)", ["screen-ram-v2:" + ident, 3])
     participant = worker(coordinator)
     body = dict(
         protocol=task["protocol"],

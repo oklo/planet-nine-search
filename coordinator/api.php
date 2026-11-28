@@ -144,7 +144,7 @@ function dispatch(PDO $db, string $action, array $body): array
                          AND e.action='memory_limit' AND CAST(e.detail AS INTEGER)>=CAST(? AS INTEGER))
                          ORDER BY priority DESC,id LIMIT 1",
                     [$budget, ($body["field_distance_range"] ?? false) === true ? 1 : 0, $worker["id"],
-                     $memory, $screen ? "screen-ram-v1:" : "ram-v1:", $memory, $screen ? 1 : 0, $worker["id"], $worker["id"], $memory],
+                     $memory, $screen ? "screen-ram-v2:" : "ram-v1:", $memory, $screen ? 1 : 0, $worker["id"], $worker["id"], $memory],
                 )->fetch(PDO::FETCH_ASSOC);
                 if (!$job) {
                     $fits = query($db, "SELECT 1 FROM tasks WHERE state='pending' AND required_bytes<=? LIMIT 1", [$budget])->fetchColumn();

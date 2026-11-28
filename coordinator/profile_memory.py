@@ -95,7 +95,13 @@ def screen_bytes(sectors):
     retained = peak = 0
     for frames, native, _, empirical in sectors:
         design = 364 + 36 + 831 + empirical
-        fit = PIXELS * (56 * design + 48 * frames) + 40 * design**2
+        # The dense eigensolve, batched projection, time-domain quality check,
+        # and Gaia-only preprocessing have distinct peak allocations.
+        solve = 56 * design + 4 * frames
+        project = 40 * design + 24 * frames
+        quality = 16 * design + 48 * frames
+        preprocess = 20 * 364 + 60 * frames
+        fit = PIXELS * max(solve, project, quality, preprocess) + 40 * design**2
         peak = max(peak, retained + max(fit, 560 * native * 32))
         retained += PIXELS * (4 * design + 24)
     return math.ceil((GIB + peak) * 1.35)
@@ -127,7 +133,7 @@ def main():
         rows = db.execute(
             "SELECT id,spec FROM tasks WHERE state IN ('pending','leased') AND (NOT EXISTS "
             "(SELECT 1 FROM settings WHERE key=?||tasks.id) OR NOT EXISTS "
-            "(SELECT 1 FROM settings WHERE key='screen-ram-v1:'||tasks.id))",
+            "(SELECT 1 FROM settings WHERE key='screen-ram-v2:'||tasks.id))",
             (PROFILE_KEY,),
         ).fetchall()
         for task, raw in rows:
@@ -145,7 +151,7 @@ def main():
                 )
                 db.execute(
                     "INSERT OR IGNORE INTO settings VALUES(?,?)",
-                    ("screen-ram-v1:" + task, screen_amount),
+                    ("screen-ram-v2:" + task, screen_amount),
                 )
             print(f"{task} {amount / GIB:.2f} GiB")
     return int(failed)
