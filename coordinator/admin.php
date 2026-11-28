@@ -157,7 +157,8 @@ if ($action === "init") {
                 throw new RuntimeException("Unknown worker");
             }
             if ($action !== "approve") {
-                setting($db, ["trust-local" => "trusted_local:", "drain-worker" => "worker-drain:", "pixel-screen" => "pixel-screen:"][$action] . $id, "0");
+                setting($db, "trusted_local:" . $id, "0");
+                setting($db, "pixel-screen:" . $id, "0");
                 query($db, "DELETE FROM settings WHERE key LIKE ?", ["audits:" . $id . ":%"]);
                 foreach (
                     query(
