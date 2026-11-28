@@ -89,7 +89,19 @@ def required_bytes(sectors, injections):
     return math.ceil((GIB + retained + scratch) * 1.5)
 
 
-def profile(spec, fields):
+def screen_bytes(sectors):
+    # The quality screen retains each design, but never fits the stellar columns
+    # or retains the joint foreground models. Acquisition and fitting are sequential.
+    retained = peak = 0
+    for frames, native, _, empirical in sectors:
+        design = 364 + 36 + 831 + empirical
+        fit = PIXELS * (56 * design + 48 * frames) + 40 * design**2
+        peak = max(peak, retained + max(fit, 560 * native * 32))
+        retained += PIXELS * (4 * design + 24)
+    return math.ceil((GIB + peak) * 1.35)
+
+
+def profile(spec, fields, *, screen=False):
     digest = spec["bundle_sha256"]
     if not re.fullmatch("[0-9a-f]{64}", digest):
         raise ValueError("Invalid bundle digest")
@@ -102,7 +114,7 @@ def profile(spec, fields):
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         empirical = spec["policy"]["empirical_star_sectors"]
         sizes = [sector_sizes(archive, sector, sector in empirical) for sector in spec["sectors"]]
-    return required_bytes(sizes, bool(spec["injections"]))
+    return screen_bytes(sizes) if screen else required_bytes(sizes, bool(spec["injections"]))
 
 
 def main():
@@ -113,13 +125,16 @@ def main():
     failed = False
     with sqlite3.connect(args.database.resolve().as_uri() + "?mode=rw", uri=True, timeout=10) as db:
         rows = db.execute(
-            "SELECT id,spec FROM tasks WHERE state IN ('pending','leased') AND NOT EXISTS "
-            "(SELECT 1 FROM settings WHERE key=?||tasks.id)",
+            "SELECT id,spec FROM tasks WHERE state IN ('pending','leased') AND (NOT EXISTS "
+            "(SELECT 1 FROM settings WHERE key=?||tasks.id) OR NOT EXISTS "
+            "(SELECT 1 FROM settings WHERE key='screen-ram-v1:'||tasks.id))",
             (PROFILE_KEY,),
         ).fetchall()
         for task, raw in rows:
             try:
-                amount = profile(json.loads(raw), args.fields)
+                spec = json.loads(raw)
+                amount = profile(spec, args.fields)
+                screen_amount = profile(spec, args.fields, screen=True)
             except (OSError, KeyError, ValueError, SyntaxError, zipfile.BadZipFile) as error:
                 print(f"{task}: {error}", file=sys.stderr)
                 failed = True
@@ -127,6 +142,10 @@ def main():
             with db:
                 db.execute(
                     "INSERT OR IGNORE INTO settings VALUES(?,?)", (PROFILE_KEY + task, amount)
+                )
+                db.execute(
+                    "INSERT OR IGNORE INTO settings VALUES(?,?)",
+                    ("screen-ram-v1:" + task, screen_amount),
                 )
             print(f"{task} {amount / GIB:.2f} GiB")
     return int(failed)
