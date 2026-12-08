@@ -298,7 +298,11 @@ async function showTestScores(field, paragraph) {
     if (!paragraph.isConnected || !Number.isFinite(result.cutoff) || !field.injections?.length) return;
     const lookup = new Map(result.tests.map(t => [t.label, t]));
     if (field.injections.length !== lookup.size || !field.injections.every(t => {
-      const row = lookup.get('prior ' + t.reference_index);
+      let label = 'prior ' + t.reference_index;
+      if (t.reference_index === null && Number.isFinite(t.V)) {
+        label = 'parallax control V' + t.V.toFixed(1);
+      }
+      const row = lookup.get(label);
       return row && row.recovered === t.recovered;
     })) return;
     const scores = result.tests.map(t => t.score).filter(Number.isFinite);
