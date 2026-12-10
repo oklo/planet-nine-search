@@ -18,7 +18,7 @@ from p9search.storage import DirectoryLock, load_bounded, write_json
 
 
 def live_process(record):
-    if not record:
+    if not record or not record["command"]:
         return None
     try:
         process = psutil.Process(record["pid"])
@@ -94,6 +94,10 @@ def start(session, arguments):
         if live_process(record):
             return status(session)
         if not arguments:
+            if not record["command"]:
+                raise ValueError(
+                    "Previous launch arguments are missing. Start with the original worker arguments."
+                )
             arguments = record["command"][4:]
             resuming = True
     args = worker_parser().parse_args(["worker", "--continuous", *arguments])
@@ -147,7 +151,7 @@ def start(session, arguments):
             {
                 "pid": child.pid,
                 "created": process.create_time(),
-                "command": process.cmdline(),
+                "command": command,
                 "directory": str(root),
                 "log": str(log),
             },

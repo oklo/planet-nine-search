@@ -191,3 +191,16 @@ def test_restarts_preserve_absolute_settings_without_growing_command(worker):
         session.start(private, [])
         assert load_bounded(private / "session.json")["command"] == first
     assert "last_output" not in session.status(private)
+
+
+def test_start_records_launch_arguments_when_process_arguments_are_unavailable(worker, monkeypatch):
+    private, work, arguments = worker
+    with monkeypatch.context() as patch:
+        patch.setattr(psutil.Process, "cmdline", lambda self: [])
+        session.start(private, arguments)
+    record = load_bounded(private / "session.json")
+    assert record["command"][:4] == [sys.executable, "-m", "p9search", "worker"]
+    assert record["command"][record["command"].index("--credentials") + 1] == str(
+        private / "credentials.json"
+    )
+    assert session.status(private)["state"] == "running"
