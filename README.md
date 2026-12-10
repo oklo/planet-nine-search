@@ -16,6 +16,12 @@ pip install .
 p9 worker --directory ./work --max-disk-gb 12 --reserve-gb 20
 ```
 
+On Linux and WSL, `pip install .` resolves the project's dependency ranges for
+your platform. For example, `lkprf` 1.2.0 requires NumPy 1.x. Run
+`python -m pip check` to check the installed dependencies. On Apple Silicon
+with Python 3.12, use `pip install -c environments/macos-arm64-python312.txt .`
+to reproduce the tested macOS versions.
+
 This searches one available field. For continuous background work, use the session helper in the [worker skill](skills/planet-nine-worker/SKILL.md). The first start registers the worker and claims an available field automatically.
 No GitHub account or approval request is needed. Each worker downloads one field,
 searches it, submits a compact result, and in continuous mode claims the next field after acknowledgement.
