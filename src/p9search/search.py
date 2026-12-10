@@ -22,6 +22,7 @@ from .science.matching import trajectory_distances
 from .science.motion_bank import restrict_specs, sector_sums_full_padding
 from .science.photometry import bright_axes, score_native_proposal
 from .science.point_response import tess_pixel_model
+from .science.preprocessing import require_reference_coverage
 from .science.sector_photometry import coverage
 from .science.templates import bin_template
 from .storage import canonical, read_json, sha256, write_json
@@ -105,6 +106,12 @@ def run(spec, directory, budget, *, origins=("https://oklo.org",)):
     data = fetch_bundle(spec, directory, budget, origins)
     frame = SkyFrame(data / f"s{spec['reference_sector']:04d}")
     sectors = [SectorGeometry(data / f"s{sid:04d}", frame) for sid in spec["sectors"]]
+    # Fail before any pixel download if the bundle's cadences cannot support the
+    # temporal reference; the outcome depends only on bundle timestamps and flags.
+    for sector in sectors:
+        require_reference_coverage(
+            sector.geom["time"], sector.geom["keep"], f"sector {sector.meta['sector']}"
+        )
     limits = distance_range(policy)
     if (
         "distance_au" in policy
