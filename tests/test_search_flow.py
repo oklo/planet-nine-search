@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from p9search import search
+from p9search.limits import FieldDataError
 from p9search.storage import DiskBudget
 
 from .test_tasks import specification
@@ -40,7 +41,7 @@ def test_informative_sectors_alone_can_qualify_only_for_unchanged_empty_injectio
             directory=directory,
             meta={"sector": int(directory.name[1:])},
             cadences={"native_keep": np.ones(4, bool)},
-            geom={"keep": np.ones(4, bool)},
+            geom={"time": np.arange(4.0), "keep": np.ones(4, bool)},
             exact_positions=lambda *a, **k: np.ones((4, 2)) * 30,
         )
 
@@ -94,6 +95,7 @@ def test_informative_sectors_alone_can_qualify_only_for_unchanged_empty_injectio
 
     monkeypatch.setattr(search, "fetch_bundle", lambda *a: data)
     monkeypatch.setattr(search, "acquire", lambda *a: None)
+    monkeypatch.setattr(search, "require_reference_coverage", lambda *a: None)
     monkeypatch.setattr(search, "SkyFrame", lambda *a: None)
     monkeypatch.setattr(search, "SectorGeometry", sector)
     monkeypatch.setattr(search, "screen", lambda *a, **k: {"masked_fraction": 0.18})
@@ -140,9 +142,14 @@ def test_empty_later_sector_stops_without_claiming_a_search(tmp_path, monkeypatc
     monkeypatch.setattr(
         search,
         "SectorGeometry",
-        lambda p, f: SimpleNamespace(directory=p, meta={"sector": int(p.name[1:])}),
+        lambda p, f: SimpleNamespace(
+            directory=p,
+            meta={"sector": int(p.name[1:])},
+            geom={"time": np.arange(4.0), "keep": np.ones(4, bool)},
+        ),
     )
     monkeypatch.setattr(search, "acquire", lambda *a: None)
+    monkeypatch.setattr(search, "require_reference_coverage", lambda *a: None)
 
     def screen(sector, **kwargs):
         sid = sector.meta["sector"]
@@ -162,3 +169,26 @@ def test_empty_later_sector_stops_without_claiming_a_search(tmp_path, monkeypatc
     assert result["state"] == "quality_rejected"
     assert result["quality"][-1] == {"sector": 68, "masked_fraction": 1.0}
     assert result["exclusion_credit"] == 0
+
+
+def test_starved_reference_fails_before_any_pixel_download(tmp_path, monkeypatch):
+    spec = specification(sectors=[1, 28, 68])
+    t = np.linspace(0, 27, 1250)
+    monkeypatch.setattr(search, "fetch_bundle", lambda *a: tmp_path)
+    monkeypatch.setattr(search, "SkyFrame", lambda *a: None)
+    monkeypatch.setattr(
+        search,
+        "SectorGeometry",
+        lambda p, f: SimpleNamespace(
+            directory=p,
+            meta={"sector": int(p.name[1:])},
+            geom={"time": t, "keep": (t < 10) | (t > 21) if p.name == "s0068" else t >= 0},
+        ),
+    )
+
+    def acquire(*args):
+        pytest.fail("No sector pixels should be acquired for a field that cannot be searched")
+
+    monkeypatch.setattr(search, "acquire", acquire)
+    with pytest.raises(FieldDataError, match="sector 68"):
+        search.run(spec, tmp_path, DiskBudget(tmp_path, 2**30, 0))

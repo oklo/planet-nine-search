@@ -12,6 +12,7 @@ from freeze_detector_metadata import freeze
 from p9search.bundles import ARRAYS, validate_bundle
 from p9search.catalog import catalog
 from p9search.policy import default_policy
+from p9search.science.preprocessing import require_reference_coverage
 from p9search.storage import GIB, read_json, sha256, write_json
 from p9search.tasks import PROTOCOL, task_id, validate_task
 
@@ -79,6 +80,9 @@ def main():
                     for key in keys
                 }
             np.savez_compressed(path, **arrays)
+        for sid in args.sectors:
+            with np.load(staging / f"s{sid:04d}" / "geometry.npz") as geometry:
+                require_reference_coverage(geometry["time"], geometry["keep"], f"sector {sid}")
         shutil.copyfile(args.masks, staging / "motion_masks.npz")
         archive = args.out / "field.partial.zip"
         with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as bundle:

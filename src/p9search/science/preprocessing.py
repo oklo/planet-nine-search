@@ -68,6 +68,25 @@ def linear_scene_subtract(raw, keep, design, ridge=1e-3):
     return out, excluded
 
 
+def reference_coverage(t, keep, gap=1.5, outer=3.0, knot_days=0.25):
+    """Kept frames available to each temporal_reference knot, from timestamps alone."""
+    t, keep = np.asarray(t, float), np.asarray(keep, bool)
+    knots = np.linspace(t.min(), t.max(), int(np.ceil(np.ptp(t) / knot_days)) + 1)
+    counts = np.array([(keep & (abs(t - k) >= gap) & (abs(t - k) <= outer)).sum() for k in knots])
+    return knots, counts
+
+
+def require_reference_coverage(t, keep, label="sector"):
+    """Raise temporal_reference's FieldDataError before any pixels are acquired."""
+    knots, counts = reference_coverage(t, keep)
+    short = counts < 5
+    if short.any():
+        raise FieldDataError(
+            f"Insufficient gapped-reference data in {label}: {short.sum()} of {len(knots)} "
+            f"knots have fewer than 5 kept frames (first at t={knots[short][0]:.3f})"
+        )
+
+
 def temporal_reference(cube, t, keep, gap=1.5, outer=3.0, knot_days=0.25):
     """Fixed-pixel gapped medians at 6-hour knots, linearly interpolated.
 
