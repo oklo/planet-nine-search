@@ -80,8 +80,8 @@ button[aria-pressed="true"] { color: var(--accent); background: var(--code-bg); 
 .line { width: 1.25rem; border-top: 1.5px solid; display: inline-block; }
 .galactic { color: var(--map-galactic); border-top-style: dashed; }
 .ecliptic { color: var(--map-ecliptic); }
-.density-scale { display: grid; grid-template-columns: 1fr auto 1fr; width: var(--legend-ramp-width); font-variant-numeric: tabular-nums; }
-.density-scale > :last-child { text-align: right; }
+.density-scale { display: flex; justify-content: space-between; width: var(--legend-ramp-width); font-variant-numeric: tabular-nums; }
+.density-scale > :last-child { transform: translateX(50%); }
 .density-ramp { background: linear-gradient(90deg in srgb, var(--density-colors)); }
 .queue-panel { border-top: 1px solid var(--rule); margin-top: 2rem; padding-top: 1.2rem; font-family: var(--sans); }
 #queue-lists > section + section { margin-top: 1rem; }
