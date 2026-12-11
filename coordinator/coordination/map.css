@@ -4,6 +4,7 @@
   --accent-hover: #15486d;
   --map-frame: #fff;
   --map-surface: #fcfbfd;
+  --density-colors: #fcfbfd, #9e9ac8, #3f007d;
   --map-outline: #ccc7d1;
   --map-grid: #d9d4e0;
   --map-coordinate: #6d6676;
@@ -81,7 +82,7 @@ button[aria-pressed="true"] { color: var(--accent); background: var(--code-bg); 
 .density-key { flex-wrap: wrap; }
 .density-scale { display: grid; grid-template-columns: 1fr auto 1fr; width: 9rem; font-variant-numeric: tabular-nums; }
 .density-scale > :last-child { text-align: right; }
-.density-ramp { grid-column: 1 / -1; height: .55rem; background: linear-gradient(90deg in srgb, #fcfbfd, #9e9ac8, #3f007d); }
+.density-ramp { grid-column: 1 / -1; height: .55rem; background: linear-gradient(90deg in srgb, var(--density-colors)); }
 .queue-panel { border-top: 1px solid var(--rule); margin-top: 2rem; padding-top: 1.2rem; font-family: var(--sans); }
 #queue-lists > section + section { margin-top: 1rem; }
 #queue-lists h3 { margin: 0 0 .35rem; font: 500 .88rem var(--sans); }
@@ -114,6 +115,7 @@ button[aria-pressed="true"] { color: var(--accent); background: var(--code-bg); 
     --accent-hover: #acd9fa;
     --map-frame: #10141a;
     --map-surface: #191b22;
+    --density-colors: #171617, #625f84, #e3bfe3;
     --map-outline: #626b7d;
     --map-grid: #3c4352;
     --map-coordinate: #aeb8ca;
@@ -128,8 +130,8 @@ button[aria-pressed="true"] { color: var(--accent); background: var(--code-bg); 
     --field-fill: .035;
     --field-fill-selected: .06;
   }
-  /* Transform the density image and its legend identically; data and scale stay fixed. */
-  #prior-density, .density-ramp { filter: invert(1) hue-rotate(180deg) brightness(.96) contrast(.85); }
+  #prior-density { display: none; }
+  #prior-density-dark { display: inline; }
   #cursor-coordinates { color: #cad3e0; background: #181d26e8; }
 }
 @media (max-width: 44rem) {

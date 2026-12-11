@@ -11,7 +11,10 @@ from PIL import Image
 SITE = Path(__file__).resolve().parents[1] / "coordinator/coordination"
 STEM = "planning-sky-20261201"
 SCALE = 0.06  # Percent per square degree, shared with the atlas legend.
-RAMP = np.array([[252, 251, 253], [158, 154, 200], [63, 0, 125]])
+RAMPS = {
+    "": np.array([[252, 251, 253], [158, 154, 200], [63, 0, 125]]),
+    "-dark": np.array([[23, 22, 23], [98, 95, 132], [227, 191, 227]]),
+}
 
 
 def half_mass_cells(mass):
@@ -50,7 +53,7 @@ def render():
     # Invert the atlas Mollweide projection at twice its SVG viewBox resolution.
     width, height = 2000, 1000
     x = (np.arange(width) + 0.5) / width * 2 - 1
-    rgba = np.zeros((height, width, 4), np.uint8)
+    images = {suffix: np.zeros((height, width, 4), np.uint8) for suffix in RAMPS}
     for first in range(0, height, 40):
         rows = slice(first, min(first + 40, height))
         y = 1 - 2 * (np.arange(rows.start, rows.stop)[:, None] + 0.5) / height
@@ -61,10 +64,13 @@ def render():
         latitude = np.arcsin((2 * theta + np.sin(2 * theta)) / np.pi)
         dec = np.broadcast_to(latitude, valid.shape)[valid] * u.rad
         density = grid.interpolate_bilinear_lonlat(ra, dec, mixed_density)
-        rgb = np.column_stack([np.interp(density, [0, SCALE / 2, SCALE], c) for c in RAMP.T])
-        rgba[rows, :, :3][valid] = np.rint(rgb).astype(np.uint8)
-        rgba[rows, :, 3][valid] = 255
-    Image.fromarray(rgba).save(SITE / f"{STEM}.png", optimize=True)
+        for suffix, ramp in RAMPS.items():
+            rgba = images[suffix]
+            rgb = np.column_stack([np.interp(density, [0, SCALE / 2, SCALE], c) for c in ramp.T])
+            rgba[rows, :, :3][valid] = np.rint(rgb).astype(np.uint8)
+            rgba[rows, :, 3][valid] = 255
+    for suffix, rgba in images.items():
+        Image.fromarray(rgba).save(SITE / f"{STEM}{suffix}.png", optimize=True)
 
 
 if __name__ == "__main__":
