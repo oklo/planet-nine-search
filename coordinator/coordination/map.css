@@ -78,6 +78,7 @@ button[aria-pressed="true"] { color: var(--accent); background: var(--code-bg); 
 .line { width: 1.25rem; border-top: 1.5px solid; display: inline-block; }
 .galactic { color: var(--map-galactic); border-top-style: dashed; }
 .ecliptic { color: var(--map-ecliptic); }
+.probability-boundary { color: #72488e; }
 .density-ramp { background: linear-gradient(90deg, #fcfbfd, #9e9ac8, #3f007d); }
 .queue-panel { border-top: 1px solid var(--rule); margin-top: 2rem; padding-top: 1.2rem; font-family: var(--sans); }
 #queue-lists > section + section { margin-top: 1rem; }
@@ -126,7 +127,7 @@ button[aria-pressed="true"] { color: var(--accent); background: var(--code-bg); 
     --field-fill-selected: .06;
   }
   /* Transform the density image and its legend identically; data and scale stay fixed. */
-  #prior-density, .density-ramp { filter: invert(1) hue-rotate(180deg) brightness(.96) contrast(.85); }
+  #prior-density, .density-ramp, .probability-boundary { filter: invert(1) hue-rotate(180deg) brightness(.96) contrast(.85); }
   #cursor-coordinates { color: #cad3e0; background: #181d26e8; }
 }
 @media (max-width: 44rem) {

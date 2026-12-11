@@ -7,7 +7,7 @@
   <meta name="description" content="planet nine search coordination and TESS field coverage.">
   <title>planet nine · search coordination — oklo</title>
   <link rel="stylesheet" href="/wp-content/themes/oklo/style.css">
-  <link rel="stylesheet" href="map.css?v=32">
+  <link rel="stylesheet" href="map.css?v=33">
   <script src="map.js?v=53" type="module"></script>
 </head>
 <body>
@@ -53,11 +53,11 @@
       <div class="map-frame">
         <svg id="sky" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 500" tabindex="0" role="group" aria-label="Interactive sky map">
           <title>planet nine search fields</title>
-          <desc>Shading shows where the Brown–Batygin model places Planet Nine if it exists. Colored outlines mark sector image footprints. Select a field on the map to explore.</desc>
+          <desc>Purple shading shows where the expanded model places Planet Nine if it exists. The purple outline encloses half the modeled probability. Green markers show TESS search fields. Select a field to see its observations.</desc>
           <defs><clipPath id="sky-clip"><ellipse cx="500" cy="250" rx="500" ry="250"/></clipPath></defs>
           <g clip-path="url(#sky-clip)">
             <ellipse cx="500" cy="250" rx="500" ry="250" fill="var(--map-surface)"/>
-            <image id="prior-density" href="prior.png" x="0" y="0" width="1000" height="500"/>
+            <image id="prior-density" href="planning-sky-20261201.png" x="0" y="0" width="1000" height="500"/>
             <g id="graticule"></g>
             <g id="reference-curves"></g>
             <g id="fields"></g>
@@ -72,7 +72,8 @@
         <button id="clear-selection" type="button" hidden>Clear selection</button>
       </div>
       <div class="reference-legend density-legend">
-        <span class="density-key"><i class="density-ramp"></i><span>Odds Planet Nine is here</span><span>0–0.08% / deg²</span></span>
+        <span class="density-key"><i class="density-ramp"></i><span>Modeled probability density</span><span>0–0.06% / deg²</span></span>
+        <span><i class="line probability-boundary"></i>50% probability region · about 4,180 deg²</span>
       </div>
       <div id="state-legend" class="state-legend" aria-label="Field states"></div>
       <div class="reference-legend">
@@ -107,12 +108,13 @@
     </div>
     <details class="map-notes">
       <summary>Reading the map</summary>
-      <p>Purple shows where Planet Nine would have appeared in 2018 along the 21,740 <a href="https://data.caltech.edu/records/8fjad-x7y61">Brown–Batygin orbits</a> still allowed by earlier searches. The scale gives the percentage of those orbits per square degree, smoothed over 2°.</p>
-      <p>The queue also includes fields selected for repeated TESS coverage. Workers search these fields for parallax and orbital motion, including paths outside the Brown–Batygin prediction. Artificial sources measure recovery in each field. Only recovered Brown–Batygin reference orbits count toward the percentage above.</p>
+      <p>Purple shows where Planet Nine would have appeared from Earth on December 1, 2026, if it exists. The planning model combines the Brown–Batygin orbits with two additional families of possible orbits and accounts for earlier optical surveys. Darker purple means more probability per square degree.</p>
+      <p>The purple outline follows the highest-probability sky cells that together contain half the model probability. On the same equal-area grid, those cells cover about 1,090 square degrees under Brown–Batygin alone and 4,180 under the expanded model. The TESS field markers show where observations have been searched.</p>
+      <p>The recovery percentage above still measures artificial-source recovery against the 21,740 surviving <a href="https://data.caltech.edu/records/8fjad-x7y61">Brown–Batygin reference orbits</a>. The queue also includes fields selected for repeated TESS coverage.</p>
       <p>Green dots mark fields. Zoom in to see the patch of sky imaged in each TESS sector. Stronger green means the search more reliably picked up artificial planets added to the images. The faintest green marks fields with no demonstrated recovery.</p>
       <p>Field labels show how many test planets were found and the brightnesses tried (T for TESS magnitude, V for visual magnitude). “Recovery tests pending” means the field has no published test result yet. Select a field for the counts at each brightness.</p>
       <p>An open green square marks a field with a path on display for visual review. Several paths can pick up the same light. Open “Candidates to review” to compare visits, read what makes each path interesting or doubtful, and vote.</p>
-      <p><a href="snapshot.json" download>Download the map snapshot (JSON)</a></p>
+      <p><a href="planning-sky-20261201.fits" download>Download the probability maps (FITS)</a> · <a href="snapshot.json" download>Download the search snapshot (JSON)</a></p>
     </details>
   </main>
   <footer class="site-footer"><div class="band"><span>oklo · planet nine search</span></div></footer>
