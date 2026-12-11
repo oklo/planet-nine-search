@@ -14,16 +14,16 @@ def local_peaks(value):
 
     On CPU the 5x5 maximum is computed as a 1x5 pass then a 5x1 pass, which is
     the same maximum over the same window (padding, infinities and NaN
-    propagation included) with far fewer comparisons. Other devices keep the
-    original pooling: MPS pooling treats NaN differently, so the two forms can
-    disagree there.
+    propagation included) with far fewer comparisons, on a channels-last
+    tensor holding the motions as channels so each pixel's motions are pooled
+    together. Other devices keep the original pooling: MPS pooling treats NaN
+    differently, so the two forms can disagree there.
     """
-    if value.device.type == "cpu":
-        rows = F.max_pool2d(value[:, None], (1, 5), 1, (0, 2))
-        pooled = F.max_pool2d(rows, (5, 1), 1, (2, 0))
-    else:
-        pooled = F.max_pool2d(value[:, None], 5, 1, 2)
-    return value == pooled[:, 0]
+    if value.device.type != "cpu":
+        return value == F.max_pool2d(value[:, None], 5, 1, 2)[:, 0]
+    stacked = value[None].contiguous(memory_format=torch.channels_last)
+    rows = F.max_pool2d(stacked, (1, 5), 1, (0, 2))
+    return value == F.max_pool2d(rows, (5, 1), 1, (2, 0))[0]
 
 
 def search(
