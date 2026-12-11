@@ -9,6 +9,23 @@ from .geometry import combine_sector_maps
 from .hypothesis_reservoir import motion_embeddings, retain_distinct_streaming
 
 
+def local_peaks(value):
+    """Pixels equal to the maximum of their 5x5 neighbourhood, per motion.
+
+    On CPU the 5x5 maximum is computed as a 1x5 pass then a 5x1 pass, which is
+    the same maximum over the same window (padding, infinities and NaN
+    propagation included) with far fewer comparisons. Other devices keep the
+    original pooling: MPS pooling treats NaN differently, so the two forms can
+    disagree there.
+    """
+    if value.device.type == "cpu":
+        rows = F.max_pool2d(value[:, None], (1, 5), 1, (0, 2))
+        pooled = F.max_pool2d(rows, (5, 1), 1, (2, 0))
+    else:
+        pooled = F.max_pool2d(value[:, None], 5, 1, 2)
+    return value == pooled[:, 0]
+
+
 def search(
     sectors,
     prepared,
@@ -77,7 +94,7 @@ def search(
                             if method != "coherent"
                             else sign * score["formal"] - score["chi_sqrt"]
                         )
-                        peak = value == F.max_pool2d(value[:, None], 5, 1, 2)[:, 0]
+                        peak = local_peaks(value)
                         value = torch.where(
                             score["valid"] & peak, value, torch.full_like(value, -1e9)
                         )
