@@ -500,7 +500,7 @@ function displayRecovery(held) {
   if (held) {
     metricDescriptions.population = 'The recovery ledger is under review.';
   } else {
-    metricDescriptions.population = `Tests recovered ${count.toLocaleString('en-US')} distinct Brown–Batygin orbits. That family accounts for 27.1% of the expanded model.`;
+    metricDescriptions.population = `We found simulated planets on ${count.toLocaleString('en-US')} distinct orbits. The percentage weights those orbits by their likelihood across the Brown–Batygin, Siraj-region and broad-orbit families.`;
   }
 }
 

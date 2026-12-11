@@ -61,8 +61,7 @@ def render():
         latitude = np.arcsin((2 * theta + np.sin(2 * theta)) / np.pi)
         dec = np.broadcast_to(latitude, valid.shape)[valid] * u.rad
         density = grid.interpolate_bilinear_lonlat(ra, dec, mixed_density)
-        shade = np.sqrt(density / SCALE)
-        rgb = np.column_stack([np.interp(shade, [0, 0.5, 1], c) for c in RAMP.T])
+        rgb = np.column_stack([np.interp(density, [0, SCALE / 2, SCALE], c) for c in RAMP.T])
         rgba[rows, :, :3][valid] = np.rint(rgb).astype(np.uint8)
         rgba[rows, :, 3][valid] = 255
     Image.fromarray(rgba).save(SITE / f"{STEM}.png", optimize=True)
