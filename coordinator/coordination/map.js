@@ -1,4 +1,4 @@
-import {recoveredOrbitCount, recoverySummary, testLabel} from './sensitivity.mjs?v=4';
+import {expandedRecovery, recoverySummary, testLabel} from './sensitivity.mjs?v=5';
 
 'use strict';
 
@@ -9,7 +9,7 @@ const STATES = {
 };
 const $ = id => document.getElementById(id);
 const metricDescriptions = {
-  population: 'The share of the Brown–Batygin reference population recovered in injection tests.',
+  population: 'Loading recovery data…',
   searched: 'A typical field is a patch of sky 140 TESS pixels on a side, about 0.8° across. We usually search it in three or four TESS observing periods (sectors). Each field counts once after the search runs, even where neighboring fields overlap.',
 };
 const metricInfo = $('metric-info');
@@ -172,9 +172,9 @@ function drawMap() {
     }
     const followup = field.state === 'needs_followup';
     const paths = field.footprints.map(footprint => svgNode('path', {
-      d: skyPath(footprint.ra_dec_deg, true), stroke: state.color, fill: followup ? 'none' : state.color,
+      d: skyPath(footprint.ra_dec_deg, true), fill: state.color,
       'pointer-events': 'all',
-      'fill-opacity': field.state === 'complete' ? 1 : 'var(--field-fill)', 'stroke-width': 1.1, 'vector-effect': 'non-scaling-stroke',
+      'fill-opacity': field.state === 'complete' ? 1 : 'var(--field-fill)',
       'data-sector': footprint.sector,
     }, group));
     const [x, y] = project(field.ra_deg, field.dec_deg);
@@ -282,7 +282,6 @@ function emphasizeField() {
     for (const path of nodes.paths) {
       const sectorMatches = selectedSector === null || Number(path.dataset.sector) === selectedSector;
       path.style.opacity = active ? (sectorMatches ? 1 : .16) : (selected ? .35 : 1);
-      path.setAttribute('stroke-width', active && sectorMatches ? 2 : 1.1);
       path.setAttribute('fill-opacity', nodes.complete ? 1 : (active && sectorMatches ? 'var(--field-fill-selected)' : 'var(--field-fill)'));
     }
     nodes.dot.style.opacity = selected && !active ? .45 : 1;
@@ -496,18 +495,12 @@ async function updateQueue() {
 }
 
 function displayRecovery(held) {
-  const count = recoveredOrbitCount(data.fields);
-  const population = data.prior.population;
-  const share = count / population;
+  const {count, share} = expandedRecovery(data.fields);
   $('population-share').textContent = held ? 'Under review' : (100 * share).toFixed(2) + '%';
   if (held) {
     metricDescriptions.population = 'The recovery ledger is under review.';
   } else {
-    const sentence = document.createElement('span');
-    sentence.append(`Progress is measured against the ${population.toLocaleString('en-US')} possible versions of Planet Nine computed by `);
-    textNode('a', 'Brown & Batygin', sentence).href = 'https://data.caltech.edu/records/8fjad-x7y61';
-    sentence.append(' which have not been ruled out by searches to date.');
-    metricDescriptions.population = sentence;
+    metricDescriptions.population = `Tests recovered ${count.toLocaleString('en-US')} distinct Brown–Batygin orbits. That family accounts for 27.1% of the expanded model.`;
   }
 }
 

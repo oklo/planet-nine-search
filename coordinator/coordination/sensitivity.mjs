@@ -68,3 +68,11 @@ export function recoveredOrbitCount(fields) {
   }
   return ids.size;
 }
+
+// December 1 planning model, ranking-diagnostics.json: direct_conditioned_weights[0].
+// All 21,740 surviving Brown–Batygin catalog rows carry equal mass within their family.
+// The published ledger currently assigns orbit IDs only to that family.
+export function expandedRecovery(fields) {
+  const count = recoveredOrbitCount(fields);
+  return {count, share: (count / 21740) * 0.27066811755495634};
+}

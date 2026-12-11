@@ -7,13 +7,11 @@ import numpy as np
 from astropy.io import fits
 from astropy_healpix import HEALPix
 from PIL import Image
-from scipy.ndimage import binary_dilation
 
 SITE = Path(__file__).resolve().parents[1] / "coordinator/coordination"
 STEM = "planning-sky-20261201"
 SCALE = 0.06  # Percent per square degree, shared with the atlas legend.
 RAMP = np.array([[252, 251, 253], [158, 154, 200], [63, 0, 125]])
-OUTLINE = [114, 72, 142]
 
 
 def half_mass_cells(mass):
@@ -46,7 +44,6 @@ def render():
             print(f"{column} 50% region: {core.sum()} cells, {core.sum() * area:,.1f} deg²")
             if column == "MIX_PROB":
                 mixed_density = 100 * mass / area
-                mixed_core = core
     if mixed_density.max() > SCALE:
         raise ValueError("Map exceeds the published color scale")
 
@@ -54,7 +51,6 @@ def render():
     width, height = 2000, 1000
     x = (np.arange(width) + 0.5) / width * 2 - 1
     rgba = np.zeros((height, width, 4), np.uint8)
-    region = np.zeros((height, width), dtype=bool)
     for first in range(0, height, 40):
         rows = slice(first, min(first + 40, height))
         y = 1 - 2 * (np.arange(rows.start, rows.stop)[:, None] + 0.5) / height
@@ -64,14 +60,11 @@ def render():
         ra = (np.pi - longitude[valid]) * u.rad
         latitude = np.arcsin((2 * theta + np.sin(2 * theta)) / np.pi)
         dec = np.broadcast_to(latitude, valid.shape)[valid] * u.rad
-        # Interpolate only the colors. The boundary follows the selected whole cells.
         density = grid.interpolate_bilinear_lonlat(ra, dec, mixed_density)
-        rgb = np.column_stack([np.interp(density, [0, SCALE / 2, SCALE], c) for c in RAMP.T])
+        shade = np.sqrt(density / SCALE)
+        rgb = np.column_stack([np.interp(shade, [0, 0.5, 1], c) for c in RAMP.T])
         rgba[rows, :, :3][valid] = np.rint(rgb).astype(np.uint8)
         rgba[rows, :, 3][valid] = 255
-        region[rows][valid] = mixed_core[grid.lonlat_to_healpix(ra, dec)]
-    outside_region = (rgba[:, :, 3] != 0) & ~region
-    rgba[region & binary_dilation(outside_region, iterations=2), :3] = OUTLINE
     Image.fromarray(rgba).save(SITE / f"{STEM}.png", optimize=True)
 
 
