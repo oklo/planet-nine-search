@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {recoveredOrbitCount, recoverySummary} from '../coordinator/coordination/sensitivity.mjs';
+import {expandedRecovery, recoveredOrbitCount, recoverySummary} from '../coordinator/coordination/sensitivity.mjs';
 
 const field = (success, total) => ({state: 'complete', injections: Array.from({length: total}, (_, i) => ({reference_index: i, recovered: i < success}))});
 test('a completed search without recovery stays faint', () => {
@@ -52,4 +52,14 @@ test('survey count adds distinct assessed recoveries to the historical ledger', 
     {state: 'needs_followup', injections: [{reference_index: 102, recovered: true}]},
   ];
   assert.equal(recoveredOrbitCount(fields), baseline + 1);
+});
+
+test('expanded model credits the probability mass of each identified orbit once', () => {
+  const baseline = expandedRecovery([]);
+  const found = {reference_index: 100, recovered: true};
+  const fields = [{state: 'complete', injections: [found, found, {reference_index: null, recovered: true}]}];
+  const result = expandedRecovery(fields);
+  assert.equal(result.count, baseline.count + 1);
+  // Independent sum over the December 1 planning population after optical conditioning.
+  assert.ok(Math.abs(result.share / result.count - 0.000012450235398112321) < 1e-16);
 });
