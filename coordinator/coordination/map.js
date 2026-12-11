@@ -299,7 +299,7 @@ async function showTestScores(field, paragraph) {
     if (field.injections.length !== lookup.size || !field.injections.every(t => {
       let label = 'prior ' + t.reference_index;
       if (t.reference_index === null && Number.isFinite(t.V)) {
-        label = 'parallax control V' + t.V.toFixed(1);
+        label = t.label || 'parallax control V' + t.V.toFixed(1);
       }
       const row = lookup.get(label);
       return row && row.recovered === t.recovered;
@@ -308,6 +308,46 @@ async function showTestScores(field, paragraph) {
     const best = scores.length ? ` Best test-planet score: ${Math.max(...scores).toFixed(2)}.` : '';
     paragraph.textContent = `A test planet had to beat ${result.cutoff.toFixed(2)}, the strongest false signal in the control searches.${best}`;
   } catch { /* The snapshot still contains the brightness and recovery counts. */ }
+}
+
+function showInjectionPositions(field, panel) {
+  const geometry = field.injection_geometry;
+  const trials = field.injections || [];
+  if (!geometry || !trials.some(t => Array.isArray(t.reference_xy))) return;
+  const figure = textNode('figure', '', panel, 'injection-positions');
+  textNode('figcaption', 'Recovery by position', figure);
+  const plots = textNode('div', '', figure, 'injection-plots');
+  for (const layer of geometry.layers) {
+    const group = textNode('div', '', plots);
+    textNode('span', layer.distance_au + ' AU', group);
+    const svg = svgNode('svg', {viewBox: '0 0 140 140', role: 'img'}, group);
+    const outcomes = [];
+    for (const [iy, row] of layer.rows.entries()) {
+      for (const [ix, value] of Array.from(row).entries()) {
+        if (value === '1') svgNode('rect', {
+          x: geometry.pixel_centers[ix] - 10, y: 130 - geometry.pixel_centers[iy],
+          width: 20, height: 20, fill: 'var(--map-grid)'
+        }, svg);
+      }
+    }
+    for (const trial of trials.filter(t => t.distance_au === layer.distance_au)) {
+      const [x, y] = trial.reference_xy;
+      const state = !trial.assessed ? 'unassessed' : trial.recovered ? 'recovered' : 'missed';
+      const description = 'V ' + trial.V.toFixed(1) + ', pixel (' + Math.round(x) + ', ' + Math.round(y) + '), ' + state;
+      outcomes.push(description);
+      const point = svgNode('g', {transform: 'translate(' + x + ',' + (140 - y) + ')'}, svg);
+      svgNode('title', {}, point).textContent = description;
+      if (state === 'missed') {
+        svgNode('path', {d: 'M-3,-3 L3,3 M-3,3 L3,-3', stroke: 'currentColor', 'stroke-width': 2}, point);
+      } else {
+        svgNode('circle', {cx: 0, cy: 0, r: 3.3, fill: trial.recovered ? 'var(--field-complete)' : 'var(--map-surface)',
+          stroke: trial.recovered ? 'var(--field-complete)' : 'currentColor', 'stroke-width': 1.5}, point);
+      }
+    }
+    svg.setAttribute('aria-label', layer.distance_au + ' AU. ' + outcomes.join('. '));
+  }
+  textNode('p', '● Recovered · × Missed · ○ Unassessed', figure, 'small');
+  textNode('p', 'Shading shows sampled positions where one example motion stays in frame for at least 95% of good exposures in each of three sectors.', figure, 'small');
 }
 
 function selectField(code, zoom = true) {
@@ -354,6 +394,7 @@ function selectField(code, zoom = true) {
       emphasizeField();
     });
   }
+  showInjectionPositions(field, panel);
   if (field.depth_samples?.length) {
     const table = textNode('table', '', panel, 'injections');
     const caption = textNode('caption', 'Injection recovery by magnitude', table);
