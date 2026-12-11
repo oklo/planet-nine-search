@@ -6,7 +6,7 @@ from torch.nn import functional as F
 
 from .. import runtime as bs
 from .geometry import combine_sector_maps
-from .hypothesis_reservoir import motion_embeddings, retain_distinct
+from .hypothesis_reservoir import motion_embeddings, retain_distinct_streaming
 
 
 def search(
@@ -20,7 +20,7 @@ def search(
     progress=None,
     *,
     sector_sums,
-    selector=retain_distinct,
+    selector=retain_distinct_streaming,
 ):
     """Select sky neighborhoods, then retain distinct orbit alternatives.
 

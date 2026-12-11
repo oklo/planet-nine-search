@@ -51,3 +51,38 @@ def retain_distinct(scores, identifiers, embeddings, count=8, minimum_rms=1.5):
         suppress = (distance < minimum_rms**2) & occupied[None]
         available = torch.where(suppress, torch.full_like(available, -1e9), available)
     return torch.stack(kept_scores), torch.stack(kept_ids)
+
+
+def retain_distinct_streaming(scores, identifiers, embeddings, count=8, minimum_rms=1.5):
+    """``retain_distinct`` that skips pixels whose reservoir cannot change.
+
+    The first ``count`` rows must be a reservoir previously returned by
+    ``retain_distinct`` (or this function) with the same embeddings and
+    settings, or the empty initial reservoir (scores -1e9, identifiers -1).
+    Such entries are already mutually distinct and in nonincreasing order, so
+    when the reservoir is full and every valid new score is strictly below its
+    weakest entry, the greedy selection returns it unchanged: ties keep the
+    earlier, old row. Invalid new entries are masked exactly as in
+    ``retain_distinct``, so a NaN cannot hide a valid score at the same pixel.
+    """
+    if scores.shape != identifiers.shape or scores.ndim != 3 or scores.shape[0] <= count:
+        raise ValueError("Expected a reservoir followed by new hypothesis,y,x rows")
+    old_scores, old_ids = scores[:count], identifiers[:count]
+    new_scores, new_ids = scores[count:], identifiers[count:]
+    valid = (new_ids >= 0) & torch.isfinite(new_scores) & (new_scores > -1e8)
+    strongest = torch.where(valid, new_scores, torch.full_like(new_scores, -1e9)).amax(dim=0)
+    weakest = torch.where(old_ids[-1] >= 0, old_scores[-1], torch.full_like(old_scores[-1], -1e8))
+    active = (strongest > weakest).flatten().nonzero()[:, 0]
+    kept_scores = old_scores.clone()
+    kept_ids = old_ids.clone()
+    if len(active):
+        values, chosen = retain_distinct(
+            scores.flatten(1)[:, active, None],
+            identifiers.flatten(1)[:, active, None],
+            embeddings,
+            count,
+            minimum_rms,
+        )
+        kept_scores.view(count, -1)[:, active] = values[:, :, 0]
+        kept_ids.view(count, -1)[:, active] = chosen[:, :, 0]
+    return kept_scores, kept_ids
