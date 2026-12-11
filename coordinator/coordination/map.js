@@ -1,4 +1,5 @@
-import {expandedRecovery, recoverySummary, testLabel} from './sensitivity.mjs?v=5';
+import {effectiveAreas} from './effective-area.mjs?v=1';
+import {recoverySummary, testLabel} from './sensitivity.mjs?v=5';
 
 'use strict';
 
@@ -9,7 +10,6 @@ const STATES = {
 };
 const $ = id => document.getElementById(id);
 const metricDescriptions = {
-  population: 'Loading recovery data…',
   searched: 'A typical field is a patch of sky 140 TESS pixels on a side, about 0.8° across. We usually search it in three or four TESS observing periods (sectors). Each field counts once after the search runs, even where neighboring fields overlap.',
 };
 const metricInfo = $('metric-info');
@@ -24,8 +24,8 @@ new ResizeObserver(updateCandidateClose).observe($('metric-description'));
 window.addEventListener('resize', updateCandidateClose);
 for (const button of document.querySelectorAll('[data-metric]')) {
   button.addEventListener('click', () => {
-    $('metric-title').textContent = button.dataset.metric === 'population'
-      ? $('population-share').textContent : button.textContent;
+    metricInfo.dataset.metric = button.dataset.metric;
+    $('metric-title').textContent = button.textContent;
     const description = $('metric-description');
     const candidates = button.dataset.metric === 'flags';
     metricInfo.classList.toggle('has-candidates', candidates);
@@ -33,7 +33,8 @@ for (const button of document.querySelectorAll('[data-metric]')) {
       const list = document.createElement('div');
       description.replaceChildren(list);
       showCandidates(list);
-    } else description.replaceChildren(metricDescriptions[button.dataset.metric]);
+    } else if (button.dataset.metric === 'area') showAreaDetails(description);
+    else description.replaceChildren(metricDescriptions[button.dataset.metric]);
     topClose.hidden = true;
     metricInfo.showModal();
   });
@@ -527,7 +528,7 @@ async function updateQueue() {
     }
     $('queue-lists').hidden = false;
     $('queue-status').hidden = true;
-    if (data) displayRecovery(count('audit_hold') > 0);
+    if (data) displayArea(count('audit_hold') > 0);
   } catch {
     $('queue-lists').hidden = true;
     $('queue-status').hidden = false;
@@ -535,14 +536,55 @@ async function updateQueue() {
   }
 }
 
-function displayRecovery(held) {
-  const {count, share} = expandedRecovery(data.fields);
-  $('population-share').textContent = held ? 'Under review' : (100 * share).toFixed(2) + '%';
-  if (held) {
-    metricDescriptions.population = 'The recovery ledger is under review.';
-  } else {
-    metricDescriptions.population = `We found simulated planets on ${count.toLocaleString('en-US')} distinct orbits. The percentage weights those orbits by their likelihood across the Brown–Batygin, Siraj-region and broad-orbit families.`;
+let areaRows, areaHeld = false, areaStatus = 'Loading calibration…';
+function formatArea(value) {
+  if (value === null) return '—';
+  return (value > 0 && value < 0.05 ? '<0.1' : value.toFixed(1)) + ' deg²';
+}
+const headlineArea = () => areaRows?.find(r => r.magnitude === 20 && r.distance === 700);
+
+function showAreaDetails(description) {
+  description.replaceChildren();
+  const headline = headlineArea();
+  if (areaHeld || !headline) {
+    description.textContent = areaHeld ? 'The recovery measurements are under review.' : areaStatus;
+    return;
   }
+  textNode('p', 'The headline estimates how much sky was searched at visual magnitude 20 for the tested motion at 700 AU. '
+    + 'A square degree with 50% recovery contributes half a square degree.', description);
+  const table = textNode('table', '', description, 'injections');
+  const header = table.createTHead().insertRow();
+  for (const label of ['Visual magnitude', '700 AU', '1,000 AU']) textNode('th', label, header).scope = 'col';
+  const body = table.createTBody();
+  for (const magnitude of [19.5, 20, 21]) {
+    const row = body.insertRow();
+    textNode('th', 'V = ' + magnitude, row).scope = 'row';
+    for (const r of areaRows.filter(r => r.magnitude === magnitude)) textNode('td', formatArea(r.area), row);
+  }
+  textNode('p', 'A dash means the depth has yet to be measured. '
+    + 'We pool injection tests from fields with similar star counts and the same test design. '
+    + 'Only sky covered in all three visits counts. Overlaps count once.', description);
+  if (headline.tested) textNode('p', 'At V=20 and 700 AU, ' + headline.found + ' of ' + headline.tested +
+    ' assessed test sources were recovered across ' + headline.fields + ' fields.', description);
+}
+
+function displayArea(held = areaHeld) {
+  areaHeld = held;
+  const benchmark = headlineArea();
+  $('effective-area').textContent = held ? 'Under review' : formatArea(benchmark?.area ?? null);
+  if (metricInfo.open && metricInfo.dataset.metric === 'area') showAreaDetails($('metric-description'));
+}
+
+async function loadArea(fields) {
+  try {
+    const response = await fetch('legacy-parallax-geometry.json?v=1');
+    if (!response.ok) throw new Error('Field geometry unavailable');
+    areaRows = effectiveAreas(fields, await response.json());
+  } catch (error) {
+    areaStatus = 'Field calibration is temporarily unavailable.';
+    console.error(error);
+  }
+  displayArea();
 }
 
 async function initialize() {
@@ -568,7 +610,7 @@ async function initialize() {
     $('snapshot-time').textContent = `${new Date(data.updated_utc).toLocaleString('en-GB', {day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'UTC'})} UTC`;
     $('searched-count').textContent = data.searched_fields;
     $('followup-count').textContent = data.physical_followup_flags;
-    displayRecovery(false);
+    void loadArea(data.fields);
     for (const [state, info] of Object.entries(STATES)) {
       if (state === 'unsearchable' && !data.field_counts[state]) continue;
       const item = textNode('span', '', $('state-legend'));
