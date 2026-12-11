@@ -99,6 +99,11 @@ button[aria-pressed="true"] { color: var(--accent); background: var(--code-bg); 
 .field-meta { font: .78rem/1.7 var(--sans); color: var(--text-soft); }
 .sector-list { display: flex; flex-wrap: wrap; gap: .35rem; margin: .6rem 0; }
 .sector-list button { min-height: 2.4rem; }
+.injection-positions { margin: 1rem 0; font: .8rem/1.5 var(--sans); }
+.injection-positions figcaption { font-weight: 600; }
+.injection-plots { display: grid; grid-template-columns: repeat(2, minmax(0, 9rem)); gap: .75rem; margin: .35rem 0; }
+.injection-plots svg { display: block; width: 100%; background: var(--map-surface); border: 1px solid var(--map-outline); }
+.injection-positions p { margin: .25rem 0; }
 .injections { width: 100%; border-collapse: collapse; font: .78rem var(--sans); margin: .8rem 0; }
 .injections th, .injections td { text-align: left; padding: .4rem .5rem .4rem 0; border-bottom: 1px solid var(--rule); }
 .injections th { font-weight: 500; color: var(--text-soft); }
