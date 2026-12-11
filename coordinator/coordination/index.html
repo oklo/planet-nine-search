@@ -57,7 +57,7 @@
           <defs><clipPath id="sky-clip"><ellipse cx="500" cy="250" rx="500" ry="250"/></clipPath></defs>
           <g clip-path="url(#sky-clip)">
             <ellipse cx="500" cy="250" rx="500" ry="250" fill="var(--map-surface)"/>
-            <image id="prior-density" href="planning-sky-20261201.png?v=2" x="0" y="0" width="1000" height="500"/>
+            <image id="prior-density" href="planning-sky-20261201.png?v=3" x="0" y="0" width="1000" height="500"/>
             <g id="graticule"></g>
             <g id="reference-curves"></g>
             <g id="fields"></g>
@@ -73,7 +73,7 @@
       </div>
       <div class="reference-legend density-legend">
         <span class="density-key">Probability density (% / deg²)
-          <span class="density-scale"><i class="density-ramp" aria-hidden="true"></i><span>0</span><span>0.015</span><span>0.06</span></span>
+          <span class="density-scale"><i class="density-ramp" aria-hidden="true"></i><span>0</span><span>0.03</span><span>0.06</span></span>
         </span>
       </div>
       <div id="state-legend" class="state-legend" aria-label="Field states"></div>
@@ -109,7 +109,7 @@
     </div>
     <details class="map-notes">
       <summary>Reading the map</summary>
-      <p>Purple shows where Planet Nine would have appeared from Earth on December 1, 2026, if it exists. The planning model combines the Brown–Batygin orbits with two additional families of possible orbits and accounts for earlier optical surveys. The colors use a square-root scale.</p>
+      <p>Purple shows where Planet Nine would have appeared from Earth on December 1, 2026, if it exists. The planning model combines the Brown–Batygin orbits with two additional families of possible orbits and accounts for earlier optical surveys.</p>
       <p>The densest cells containing half the probability cover about 4,180 square degrees in the expanded model, up from 1,090 under <a href="https://data.caltech.edu/records/8fjad-x7y61">Brown–Batygin</a> alone.</p>
       <p>Green dots mark fields. Zoom in to see the patch of sky imaged in each TESS sector. Stronger green means the search more reliably picked up artificial planets added to the images. The faintest green marks fields with no demonstrated recovery.</p>
       <p>Field labels show how many test planets were found and the brightnesses tried (T for TESS magnitude, V for visual magnitude). “Recovery tests pending” means the field has no published test result yet. Select a field for the counts at each brightness.</p>
