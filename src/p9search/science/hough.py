@@ -6,7 +6,24 @@ from torch.nn import functional as F
 
 from .. import runtime as bs
 from .geometry import combine_sector_maps
-from .hypothesis_reservoir import motion_embeddings, retain_distinct
+from .hypothesis_reservoir import motion_embeddings, retain_distinct_streaming
+
+
+def local_peaks(value):
+    """Pixels equal to the maximum of their 5x5 neighbourhood, per motion.
+
+    On CPU the 5x5 maximum is computed as a 1x5 pass then a 5x1 pass, which is
+    the same maximum over the same window (padding, infinities and NaN
+    propagation included) with far fewer comparisons, on a channels-last
+    tensor holding the motions as channels so each pixel's motions are pooled
+    together. Other devices keep the original pooling: MPS pooling treats NaN
+    differently, so the two forms can disagree there.
+    """
+    if value.device.type != "cpu":
+        return value == F.max_pool2d(value[:, None], 5, 1, 2)[:, 0]
+    stacked = value[None].contiguous(memory_format=torch.channels_last)
+    rows = F.max_pool2d(stacked, (1, 5), 1, (0, 2))
+    return value == F.max_pool2d(rows, (5, 1), 1, (2, 0))[0]
 
 
 def search(
@@ -20,7 +37,7 @@ def search(
     progress=None,
     *,
     sector_sums,
-    selector=retain_distinct,
+    selector=retain_distinct_streaming,
 ):
     """Select sky neighborhoods, then retain distinct orbit alternatives.
 
@@ -77,7 +94,7 @@ def search(
                             if method != "coherent"
                             else sign * score["formal"] - score["chi_sqrt"]
                         )
-                        peak = value == F.max_pool2d(value[:, None], 5, 1, 2)[:, 0]
+                        peak = local_peaks(value)
                         value = torch.where(
                             score["valid"] & peak, value, torch.full_like(value, -1e9)
                         )
